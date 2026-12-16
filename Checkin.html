@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-in Tamu - Wedding</title>
+  <link rel="stylesheet" href="checkin.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="header">
+      <p class="eyebrow">Pintu Masuk</p>
+      <h1>Check-in Tamu</h1>
+      <p class="sub">Scan QR undangan untuk validasi tamu resmi.</p>
+    </header>
+
+    <section class="card rekap">
+      <div><span id="statHadir">0</span><small>Sudah Hadir</small></div>
+      <div><span id="statBelum">0</span><small>Belum Hadir</small></div>
+      <div><span id="statTotal">0</span><small>Total Tamu</small></div>
+      <button id="btnRefresh" type="button">Refresh</button>
+    </section>
+
+    <section class="card">
+      <h2>1. Scan QR</h2>
+      <div id="reader" class="reader"></div>
+      <div class="row">
+        <button id="btnMulaiScan" type="button" class="btn primary">Mulai Scan Kamera</button>
+        <button id="btnStopScan" type="button" class="btn ghost">Stop Kamera</button>
+      </div>
+      <p class="hint">Atau ketik kode manual di bawah. Contoh: TAMU-001</p>
+
+      <label for="kodeInput">Kode Tamu</label>
+      <div class="row">
+        <input id="kodeInput" type="text" placeholder="TAMU-001" autocomplete="off">
+        <button id="btnCek" type="button" class="btn primary">Cek Tamu</button>
+      </div>
+    </section>
+
+    <section id="hasil" class="card hasil hidden">
+      <p id="hasilLabel" class="hasil-label"></p>
+      <h2 id="hasilNama"></h2>
+      <p id="hasilDetail"></p>
+      <p id="hasilWaktu" class="waktu"></p>
+      <button id="btnKonfirmasi" type="button" class="btn success hidden">Konfirmasi Hadir</button>
+      <button id="btnCekLagi" type="button" class="btn ghost">Cek Tamu Lain</button>
+    </section>
+
+    <p class="footer">Link scan otomatis: <code>checkin.html?code=TAMU-001</code></p>
+  </main>
+  <script src="checkin.js"></script>
+</body>
+</html>
