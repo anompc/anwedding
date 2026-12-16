@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check-in Tamu QR</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box} body{font-family:system-ui,sans-serif;margin:0;background:#0f172a;color:#fff;padding:16px}
+.card{max-width:520px;margin:auto;background:#1e293b;border-radius:16px;padding:18px}
+h1{font-size:20px;text-align:center;margin:0 0 4px} p.sub{text-align:center;color:#94a3b8;margin:0 0 14px;font-size:13px}
+#reader{border-radius:12px;overflow:hidden;background:#000}
+input,select,button{width:100%;padding:12px;border-radius:10px;border:0;font-size:16px;margin-top:10px}
+input,select{background:#0f172a;color:#fff;border:1px solid #334155}
+button{background:#22c55e;color:#000;font-weight:700;cursor:pointer}
+button.secondary{background:#334155;color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px;text-align:center}
+.stat{background:#0f172a;padding:10px;border-radius:10px}.stat b{font-size:22px;display:block}
+#result{margin-top:12px;padding:12px;border-radius:10px;display:none}
+.ok{background:#14532d}.err{background:#7f1d1d}.warn{background:#713f12}
+table{width:100%;font-size:13px;border-collapse:collapse;margin-top:12px} th,td{padding:8px;border-bottom:1px solid #334155;text-align:left}
+.badge{padding:3px 8px;border-radius:20px;font-size:11px}.hadir{background:#22c55e;color:#000}.belum{background:#475569}
+.tabs{display:flex;gap:8px;margin-top:12px}.tabs button{flex:1}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>✅ Check-in Tamu</h1>
+<p class="sub">Scan QR undangan / ketik kode manual</p>
+
+<input id="petugas" placeholder="Nama petugas (opsional)">
+<div id="reader"></div>
+<button class="secondary" onclick="startScan()">📷 Mulai Scan</button>
+<button class="secondary" onclick="stopScan()">⏹ Stop Scan</button>
+
+<input id="kode" placeholder="Contoh: TMU-A1B2C" style="text-transform:uppercase">
+<button onclick="doCheckin()">✅ CHECK-IN</button>
+<button class="secondary" onclick="doLookup()">🔍 Cek Data Saja</button>
+
+<div id="result"></div>
+
+<div class="stats">
+<div class="stat"><b id="sTotal">-</b>Total Undangan</div>
+<div class="stat"><b id="sHadir">-</b>Sudah Hadir</div>
+<div class="stat"><b id="sBelum">-</b>Belum Hadir</div>
+</div>
+<p style="text-align:center;font-size:12px;color:#94a3b8"><span id="sOrang"></span></p>
+
+<div class="tabs">
+<button class="secondary" onclick="loadList('all')">Semua</button>
+<button class="secondary" onclick="loadList('hadir')">Hadir</button>
+<button class="secondary" onclick="loadList('belum')">Belum</button>
+</div>
+<div id="list"></div>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxMIrZBDS86SaQeAoJYIpSChWhf9pYfqWBXkrpTz-qHmCAAYf0hqTUrERQpIG8OIEYG/exec"; // <-- ganti dengan URL Deploy Apps Script
+let scanner = null;
+
+async function api(payload){
+  const res = await fetch(API_URL, {method:"POST", body: JSON.stringify(payload)});
+  return res.json();
+}
+function show(msg, cls){
+  const el = document.getElementById("result");
+  el.style.display="block"; el.className=cls; el.innerHTML=msg;
+}
+async function refreshStats(){
+  try{
+    const r = await api({action:"stats"});
+    if(r.success){
+      document.getElementById("sTotal").textContent=r.data.total;
+      document.getElementById("sHadir").textContent=r.data.hadir;
+      document.getElementById("sBelum").textContent=r.data.belum;
+      document.getElementById("sOrang").textContent=`Total orang: ${r.data.totalOrang} • Hadir: ${r.data.hadirOrang} orang`;
+    }
+  }catch(e){}
+}
+async function doCheckin(){
+  const code=document.getElementById("kode").value.trim();
+  if(!code) return show("Isi kode dulu / scan QR","err");
+  show("Memproses...","warn");
+  try{
+    const r=await api({action:"checkin", code, petugas: document.getElementById("petugas").value});
+    show((r.success?"✅ ":"⚠️ ")+r.message + (r.data?`<br><b>${r.data.nama}</b> • ${r.data.kategori||""} • ${r.data.jumlah||1} orang<br>Status: ${r.data.status} • ${r.data.waktu}`:""), r.success?"ok":"err");
+    if(r.success){ document.getElementById("kode").value=""; }
+    refreshStats(); loadList('all');
+  }catch(e){ show("Gagal konek ke server. Cek API_URL / Deploy.","err"); }
+}
+async function doLookup(){
+  const code=document.getElementById("kode").value.trim();
+  if(!code) return show("Isi kode dulu","err");
+  const r=await api({action:"lookup", code});
+  if(r.success) show(`👤 <b>${r.data.nama}</b><br>Kode: ${r.data.kode} • ${r.data.kategori||""} • ${r.data.jumlah||1} orang<br>Status: <b>${r.data.status}</b> • ${r.data.waktu}`, r.data.status==="Hadir"?"warn":"ok");
+  else show("❌ "+r.message,"err");
+}
+async function loadList(filter){
+  const r=await api({action:"list", status:filter});
+  if(!r.success) return;
+  let h=`<table><tr><th>Nama</th><th>Kode</th><th>Status</th></tr>`;
+  r.data.slice(0,50).forEach(d=>{
+    h+=`<tr><td>${d.nama}<br><small>${d.kategori||""} • ${d.jumlah} org</small></td><td>${d.kode}</td><td><span class="badge ${d.status==="Hadir"?"hadir":"belum"}">${d.status}</span></td></tr>`;
+  });
+  h+="</table>";
+  document.getElementById("list").innerHTML=h;
+}
+function startScan(){
+  if(scanner) return;
+  scanner=new Html5Qrcode("reader");
+  scanner.start({facingMode:"environment"},{fps:10,qrbox:250},(text)=>{
+    document.getElementById("kode").value=text.trim();
+    show("QR terbaca: "+text+" — men-check-in...","warn");
+    doCheckin();
+  },()=>{}).catch(e=>show("Kamera gagal: "+e,"err"));
+}
+function stopScan(){ if(scanner){ scanner.stop().then(()=>scanner.clear()); scanner=null; } }
+refreshStats(); loadList('all');
+</script>
+</body>
+</html>
